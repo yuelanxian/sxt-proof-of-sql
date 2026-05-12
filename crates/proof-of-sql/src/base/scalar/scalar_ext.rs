@@ -1,7 +1,6 @@
-use super::Scalar;
+use super::{scalar::scalar_from_byte_slice_via_hash, Scalar};
 use bnum::types::U256;
 use core::cmp::Ordering;
-use tiny_keccak::Hasher;
 
 /// Extension trait for blanket implementations for `Scalar` types.
 /// This trait is primarily to avoid cluttering the core `Scalar` implementation with default implementations
@@ -38,18 +37,7 @@ pub trait ScalarExt: Scalar {
     /// fits in this range.
     #[must_use]
     fn from_byte_slice_via_hash(bytes: &[u8]) -> Self {
-        if bytes.is_empty() {
-            return Self::zero();
-        }
-
-        let mut hasher = tiny_keccak::Keccak::v256();
-        hasher.update(bytes);
-        let mut hashed_bytes = [0u8; 32];
-        hasher.finalize(&mut hashed_bytes);
-        let hashed_val =
-            U256::from_le_slice(&hashed_bytes).expect("32 bytes => guaranteed to parse as U256");
-        let masked_val = hashed_val & Self::CHALLENGE_MASK;
-        Self::from_wrapping(masked_val)
+        scalar_from_byte_slice_via_hash(bytes)
     }
 }
 
@@ -107,6 +95,14 @@ mod tests {
         assert_eq!(
             scalar_from_bytes, scalar_from_ref,
             "The masked keccak v256 of 'abc' must match"
+        );
+    }
+
+    #[test]
+    fn we_can_get_scalar_from_hashed_str() {
+        assert_eq!(
+            TestScalar::from_str_via_hash("abc"),
+            TestScalar::from_byte_slice_via_hash(b"abc")
         );
     }
 
